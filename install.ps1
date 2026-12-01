@@ -2,7 +2,7 @@
 
 set-service beep -startuptype disabled
 
-write Microsoft.VisualStudio.Community 7zip.7zip gsass1.NTop Git.Git `
+write Microsoft.VisualStudio.Community 7zip.7zip gsass1.NTop Git.Git GitHub.cli `
     GnuPG.GnuPG SourceFoundry.HackFonts Neovim.Neovim OpenJS.NodeJS NASM.NASM `
     Microsoft.Powershell Python.Python.3.14 Ccache.Ccache `
     KitWare.CMake Ninja-build.Ninja `
