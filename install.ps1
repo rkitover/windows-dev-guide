@@ -2,10 +2,9 @@
 
 set-service beep -startuptype disabled
 
-write Microsoft.VisualStudio.Community 7zip.7zip gsass1.NTop Git.Git GitHub.cli `
+write Microsoft.VisualStudio.Community 7zip.7zip Git.Git GitHub.cli `
     GnuPG.GnuPG SourceFoundry.HackFonts Neovim.Neovim OpenJS.NodeJS NASM.NASM `
-    Microsoft.Powershell Python.Python.3.14 Ccache.Ccache `
-    KitWare.CMake Ninja-build.Ninja `
+    Microsoft.Powershell Python.Python.3.14 KitWare.CMake `
     SSHFS-Win.SSHFS-Win Microsoft.OpenSSH.Preview Microsoft.WindowsTerminal | %{
 	winget install $_ --source winget
 }

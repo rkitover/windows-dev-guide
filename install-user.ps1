@@ -1,5 +1,11 @@
 ni -it sym ~/.config -tar ($env:USERPROFILE + '\AppData\Local') -ea ignore
 
+# These are portable packages, which WinGet installs for the user and refuses to
+# install from an elevated shell.
+write gsass1.NTop Ccache.Ccache Ninja-build.Ninja | %{
+    winget install $_ --source winget
+}
+
 if (-not (test-path ~/scoop)) {
     iwr -usebasicparsing get.scoop.sh | iex
 }

@@ -132,10 +132,9 @@ see [Appendix A: Chocolatey Usage Notes](#appendix-a-chocolatey-usage-notes).
 
 set-service beep -startuptype disabled
 
-write Microsoft.VisualStudio.Community 7zip.7zip gsass1.NTop Git.Git GitHub.cli `
+write Microsoft.VisualStudio.Community 7zip.7zip Git.Git GitHub.cli `
     GnuPG.GnuPG SourceFoundry.HackFonts Neovim.Neovim OpenJS.NodeJS NASM.NASM `
-    Microsoft.Powershell Python.Python.3.14 Ccache.Ccache `
-    KitWare.CMake Ninja-build.Ninja `
+    Microsoft.Powershell Python.Python.3.14 KitWare.CMake `
     SSHFS-Win.SSHFS-Win Microsoft.OpenSSH.Preview Microsoft.WindowsTerminal | %{
 	winget install $_ --source winget
 }
@@ -188,7 +187,8 @@ Now run the user-mode install script:
 ```powershell
 ./install-user.ps1
 ```
-, which installs Scoop and some Scoop packages of UNIX ports, and fixes your
+, which installs the WinGet packages that cannot be installed from an elevated
+shell, Scoop and some Scoop packages of UNIX ports, and fixes your
 `~/.ssh` files permissions, copy it over first, but you can do this
 [later](#setting-up-ssh) as well.
 
@@ -196,6 +196,12 @@ Now run the user-mode install script:
 
 ```powershell
 ni -it sym ~/.config -tar ($env:USERPROFILE + '\AppData\Local') -ea ignore
+
+# These are portable packages, which WinGet installs for the user and refuses to
+# install from an elevated shell.
+write gsass1.NTop Ccache.Ccache Ninja-build.Ninja | %{
+    winget install $_ --source winget
+}
 
 if (-not (test-path ~/scoop)) {
     iwr -usebasicparsing get.scoop.sh | iex
@@ -244,7 +250,9 @@ if ($docs -match 'OneDrive') {
 
 ### WinGet and Scoop notes
 
-To update your WinGet packages, run this in either a user or admin PowerShell:
+To update your WinGet packages, run this in a normal user PowerShell, because
+WinGet refuses to upgrade portable packages such as `ccache` and `ninja` from an
+elevated one:
 
 ```powershell
 winget upgrade --all
