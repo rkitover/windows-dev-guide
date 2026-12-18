@@ -1,0 +1,9 @@
+[general]
+# Keep the distribution running with no wsl.exe attached. The default shuts it
+# down 15 seconds after the last client exits, systemd services and lingering
+# notwithstanding, which takes the tmux server and every session with it.
+instanceIdleTimeout=-1
+
+[wsl2]
+# And keep the VM itself up, for the same reason.
+vmIdleTimeout=-1

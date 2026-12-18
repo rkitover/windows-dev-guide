@@ -4,11 +4,17 @@ Documentation=man:tmux(1)
 After=default.target
 
 [Service]
-# tmux forks twice, so systemd cannot follow it as a Type=forking service: it
-# decides the service has already exited and runs ExecStop on the server it
-# just started. Let the launch command exit and keep the unit active instead.
-Type=oneshot
-RemainAfterExit=yes
+# Keep the server in the foreground so that systemd tracks it: tmux otherwise
+# forks twice, which systemd cannot follow. -D turns exit-empty off, so turn it
+# back on once the session exists. Then when the last pane exits, the server
+# exits too and systemd starts it again with a fresh session. Otherwise the unit
+# would stay active with no server behind it, and attaching from a terminal
+# would start a server that the terminal owns and kills when it detaches.
+Type=exec
+ExecStart=/usr/bin/tmux -D -f %h/.tmux-pwsh.conf
+ExecStartPost=/bin/sh -c 'until /usr/bin/tmux list-sessions >/dev/null 2>&1; do sleep 0.1; done; /usr/bin/tmux new-session -d -s main && /usr/bin/tmux set-option -s exit-empty on'
+Restart=always
+RestartSec=2
 # Windows processes are killed along with the WSL session whose interop socket
 # launched them, so point the panes at the socket that lasts as long as the
 # distribution rather than the one belonging to some terminal.
@@ -21,8 +27,6 @@ WorkingDirectory=/mnt/c
 # That socket does not exist yet when the user manager starts at boot.
 ExecStartPre=/bin/sh -c 'until [ -e /run/WSL/1_interop ]; do sleep 1; done'
 TimeoutStartSec=30
-ExecStart=/usr/bin/tmux -f %h/.tmux-pwsh.conf new-session -d -s main
-ExecStop=/usr/bin/tmux kill-server
 
 [Install]
 WantedBy=default.target

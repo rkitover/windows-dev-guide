@@ -4350,7 +4350,29 @@ server with it:
 ```bash
 loginctl enable-linger $USER
 ```
-. Then create `~/.config/systemd/user/tmux.service`:
+. Lingering is not enough on its own. WSL shuts a distribution down shortly
+after the last `wsl.exe` attached to it exits, whatever systemd is still running,
+and then the VM after that, which takes the server and every session with it.
+Turn both off in `.wslconfig` in your Windows home directory, that is
+`$env:USERPROFILE\.wslconfig`:
+
+[//]: # "BEGIN INCLUDED .wslconfig"
+
+```ini
+[general]
+# Keep the distribution running with no wsl.exe attached. The default shuts it
+# down 15 seconds after the last client exits, systemd services and lingering
+# notwithstanding, which takes the tmux server and every session with it.
+instanceIdleTimeout=-1
+
+[wsl2]
+# And keep the VM itself up, for the same reason.
+vmIdleTimeout=-1
+```
+. then run `wsl --shutdown` for it to take effect, which stops every running
+distribution.
+
+Then create `~/.config/systemd/user/tmux.service`:
 
 [//]: # "BEGIN INCLUDED tmux.service"
 
@@ -4361,11 +4383,17 @@ Documentation=man:tmux(1)
 After=default.target
 
 [Service]
-# tmux forks twice, so systemd cannot follow it as a Type=forking service: it
-# decides the service has already exited and runs ExecStop on the server it
-# just started. Let the launch command exit and keep the unit active instead.
-Type=oneshot
-RemainAfterExit=yes
+# Keep the server in the foreground so that systemd tracks it: tmux otherwise
+# forks twice, which systemd cannot follow. -D turns exit-empty off, so turn it
+# back on once the session exists. Then when the last pane exits, the server
+# exits too and systemd starts it again with a fresh session. Otherwise the unit
+# would stay active with no server behind it, and attaching from a terminal
+# would start a server that the terminal owns and kills when it detaches.
+Type=exec
+ExecStart=/usr/bin/tmux -D -f %h/.tmux-pwsh.conf
+ExecStartPost=/bin/sh -c 'until /usr/bin/tmux list-sessions >/dev/null 2>&1; do sleep 0.1; done; /usr/bin/tmux new-session -d -s main && /usr/bin/tmux set-option -s exit-empty on'
+Restart=always
+RestartSec=2
 # Windows processes are killed along with the WSL session whose interop socket
 # launched them, so point the panes at the socket that lasts as long as the
 # distribution rather than the one belonging to some terminal.
@@ -4378,8 +4406,6 @@ WorkingDirectory=/mnt/c
 # That socket does not exist yet when the user manager starts at boot.
 ExecStartPre=/bin/sh -c 'until [ -e /run/WSL/1_interop ]; do sleep 1; done'
 TimeoutStartSec=30
-ExecStart=/usr/bin/tmux -f %h/.tmux-pwsh.conf new-session -d -s main
-ExecStop=/usr/bin/tmux kill-server
 
 [Install]
 WantedBy=default.target
@@ -4390,7 +4416,15 @@ WantedBy=default.target
 mkdir -p ~/.config/systemd/user
 systemctl --user enable --now tmux.service
 ```
-. `WorkingDirectory` matters more than it looks. A Windows process started from
+. The server runs in the foreground with `-D` so that systemd can track it, and
+`Restart=always` starts it again whenever it exits. Once the `main` session
+exists the unit turns `exit-empty` back on, which `-D` turns off, so exiting the
+last pane exits the server and systemd starts a new one with a fresh `main`
+session. Without this the unit would stay active with no server behind it, and
+attaching from a terminal would start a server that the terminal owns and kills
+as soon as you detach.
+
+`WorkingDirectory` matters more than it looks. A Windows process started from
 a directory that has no drive letter, which is what the Linux home directory is,
 starts at `\\wsl.localhost\<distro>\...`, and anything in your profile that
 resolves a drive-relative path such as `/program files/...` then looks under the
@@ -4399,7 +4433,8 @@ UNC root and finds nothing, silently.
 Note that `cmd.exe` is called by absolute path in the configuration above
 because the Windows entries are missing from `$PATH` in a systemd user service.
 Called by name it fails, `%LOCALAPPDATA%` comes back empty, and the pane command
-dies at startup, which destroys the session and exits the server.
+dies at startup, which destroys the session and exits the server, and systemd
+then starts it again every two seconds.
 
 Attach to the session the service starts with:
 
